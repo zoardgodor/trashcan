@@ -6,15 +6,12 @@ if not test -d "$td"
 end
 
 if test -e "$argv[1]"
-    set name (basename -- "$argv[1]")
-    set date (date +%Y-%m-%d)
-    set file "$date"_$name
     if not mkdir -p "$td"
     echo "Could not create trashcan directory: $td"
     exit
     end
-    if mv "$argv[1]" "$td/$file"
-    echo "Moved $argv[1] to trashcan as $file."
+    if mv "$argv[1]" "$HOME/.trashcan"
+    echo "Moved $argv[1] to trashcan."
     exit
     else
     echo "Failed to move $argv[1] to the trashcan."
@@ -159,18 +156,11 @@ switch "$argv[1]"
         end
     case "-cron-"
         set days "$argv[2]"
-        set date (date +%Y-%m-%d)
-        set files (find "$td" -type f -mtime +"$days" -print)
-        set dirs (find "$td" -type d -mtime +"$days" -print)
-        if test -z "$files" -a -z "$dirs"
+        if not test -d "$td"
             exit
         end
-        for file in $files
-            rm -f "$file"
-            echo "Deleted $file from trashcan."
-        end
-        for dir in $dirs
-            rm -rf "$dir"
-            echo "Deleted $dir from trashcan."
+        find "$td" -mindepth 1 -maxdepth 1 -mtime +"$days" -print0 | while read -z path
+            rm -rf -- "$path"
+            echo "Deleted $path from trashcan."
         end
 end
