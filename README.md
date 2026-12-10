@@ -1,2 +1,2 @@
 # trashcan
-rmt command in terminal. which deletes files recoverable
+rmtc command in terminal. which deletes files recoverable
