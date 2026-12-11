@@ -10,7 +10,13 @@ if test -e "$argv[1]"
     echo "Could not create trashcan directory: $td"
     exit
     end
-    if mv "$argv[1]" "$HOME/.trashcan"
+    set name (basename -- "$argv[1]")
+    set dest "$td/$name"
+    if test -e "$dest"
+        set dest "$td/$name."(date +%s)
+    end
+    if mv "$argv[1]" "$dest"
+    touch -- "$dest"
     echo "Moved $argv[1] to trashcan."
     exit
     else
@@ -34,6 +40,7 @@ switch "$argv[1]"
         echo "--restore, -r: Restore a file or folder from the trashcan. Usage: rmtc --restore [file/folder]"
         echo "--delete, -d: Delete a file or folder from the trashcan. Usage: rmtc --delete [file/folder]"
         echo "--automate, -a: Automatically delete files and folders older than a certain number of days Usage: rmtc --automate [days]"
+        echo "--automateoff, -ao: Turn off automatic deletion"
         exit
     case "--install" "-i"
         sudo cp (status --current-filename) /usr/local/bin/rmtc
@@ -75,10 +82,19 @@ switch "$argv[1]"
         else
             set file "$argv[2]"
         end
+        set file (string trim -- "$file")
+        if test -z "$file"; or string match -q '*/*' -- "$file"; or test "$file" = "."; or test "$file" = ".."
+            echo "Invalid name."
+            exit
+        end
         if not test -e "$td/$file"
             echo "File or folder does not exist in the trashcan."
             exit
         else
+            if test -e "$HOME/$file"
+                echo "$HOME/$file already exists. Please rename it"
+                exit
+            end
             if mv "$td/$file" "$HOME"
             echo "Restored $file to $HOME."
             else
@@ -93,20 +109,26 @@ switch "$argv[1]"
         end
         if test -z "$argv[2]"
             read -P "Enter the filename or folder name to delete permanently from the trashcan: " file
-            if not test -e "$td/$file"
-                echo "File or folder does not exist in the trashcan."
-                exit
-            else
-                read -P "Are you sure you want to permanently delete $file from the trashcan? (y/n) " asdf
-                if test "$asdf" != "y"
-                    echo "Deletion cancelled"
-                    exit
-                end
-                rm -rf "$td/$file"
-                echo "$file has been deleted from the trashcan"
-                exit
-            end
+        else
+            set file "$argv[2]"
         end
+        set file (string trim -- "$file")
+        if test -z "$file"; or string match -q '*/*' -- "$file"; or test "$file" = "."; or test "$file" = ".."
+            echo "Invalid name."
+            exit
+        end
+        if not test -e "$td/$file"
+            echo "File or folder does not exist in the trashcan."
+            exit
+        end
+        read -P "Are you sure you want to permanently delete $file from the trashcan? (y/n) " asdf
+        if test "$asdf" != "y"
+            echo "Deletion cancelled"
+            exit
+        end
+        rm -rf "$td/$file"
+        echo "$file has been deleted from the trashcan"
+        exit
     case "--automate" "-a"
         if not type -q crontab
             read -P "crontab is not installed. Do you want to install it now? (Only on Debian-based systems) (y/n) " cronyn
@@ -128,7 +150,7 @@ switch "$argv[1]"
             echo "No days specified"
             exit
         end
-        if not string match -q '[0-9]*' "$days"
+        if not string match -rq '^[0-9]+$' -- "$days"
             echo "Invalid input"
             exit
         end
@@ -159,8 +181,17 @@ switch "$argv[1]"
         if not test -d "$td"
             exit
         end
-        find "$td" -mindepth 1 -maxdepth 1 -mtime +"$days" -print0 | while read -z path
+        set days2 (math "$days - 1")
+        find "$td" -mindepth 1 -maxdepth 1 -mtime +"$days2" -print0 | while read -z path
             rm -rf -- "$path"
             echo "Deleted $path from trashcan."
         end
+        case "--automateoff" "-ao"
+            if crontab -l 2>/dev/null | string match -q '*# rmtc*'
+                set aa (crontab -l 2>/dev/null | string match -v '*# rmtc*')
+                printf '%s\n' $aa | crontab -
+                echo "rmtc cron job removed."
+            else
+                echo "No rmtc cron job found."
+            end
 end
